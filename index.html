@@ -1197,7 +1197,7 @@
     #openNewHabitBtn{min-height:40px}
     #tabOverviewBtn,#tabAnalyticsBtn{min-height:38px}
     .more-row-btn{min-width:40px;min-height:40px}
-    #hmCancelBtn,#hmSaveTopBtn,#diDoneBtn,#diToggleAllBtn,#settingsDoneBtn,#pfDoneBtn,#rvDoneBtn,#hdDoneBtn{padding:10px 8px !important}    html.is-native [data-web]{display:none !important}
+    #hmCancelBtn,#hmSaveTopBtn,#diDoneBtn,#diToggleAllBtn,#settingsDoneBtn,#pfDoneBtn,#rvDoneBtn,#hdDoneBtn{padding:10px 8px !important}    html.is-native [data-web]{display:none !important}    #islandProgress.is-running{animation-duration:8s !important}
   </style>
 <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -1417,7 +1417,7 @@
         </div>
 
         <div class="card" style="padding:13px 16px;"><div style="font-size:15px;font-weight:600;margin-bottom:8px;">Graph style</div><div style="display:flex;gap:7px;"><button type="button" class="filter-pill press" data-gstyle="tiles">Tiles</button><button type="button" class="filter-pill press" data-gstyle="orbs">Orbs</button><button type="button" class="filter-pill press" data-gstyle="rings">Rings</button></div></div>
-        <div class="card" style="padding:13px 16px;"><div style="font-size:15px;font-weight:600;">Home-screen widget</div><div style="font-size:12px;color:var(--text-2);margin:2px 0 10px;line-height:1.4;">This is how it looks on your Android home screen: long-press the home screen, tap Widgets, then Dayglint. It is part of the Android app.</div><div id="widgetPreview"></div></div>
+        <div class="card" style="padding:13px 16px;"><div style="font-size:15px;font-weight:600;">Home-screen widget</div><div id="widgetNote" style="font-size:12px;color:var(--text-2);margin:2px 0 10px;line-height:1.4;"></div><div id="widgetPreview"></div></div>
         <!-- Recently Deleted 30-Day Recovery Vault -->
         <div class="card" style="overflow:hidden;">
           <div style="padding:13px 16px;">
@@ -1450,6 +1450,8 @@
             <label class="ios-switch"><input id="nudgeSwitch" type="checkbox" /><span class="ios-switch-track"></span></label>
           </div>
           <button id="testNotifBtn" type="button" class="sep-b press" style="width:100%;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:500;color:var(--accent);"><span>Send a test reminder</span><span style="font-size:12px;color:var(--text-2);">See it work</span></button>
+          <div data-web="1" class="sep-b" style="padding:13px 16px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;"><div><div style="font-size:15px;font-weight:600;">Phone notifications</div><div id="webNotifStatus" style="font-size:12px;color:var(--text-2);line-height:1.4;max-width:230px;">Checking…</div></div><button id="allowNotifBtn" type="button" class="filter-pill press is-active">Allow</button></div><div style="font-size:12px;color:var(--text-2);line-height:1.45;margin-top:8px;">On the website, notifications only come while Dayglint is open or running in the background. For reminders when the app is closed and the phone is locked, use the Android app.</div></div>
+          <div id="androidAppRow" data-web="1" class="sep-b"></div>
           <button id="exportJsonBtn" type="button" class="sep-b press" style="width:100%;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:500;color:var(--accent);">
             <span>Back up my data</span>
             <span style="font-size:12px;color:var(--text-2);">Save file</span>
@@ -1679,6 +1681,7 @@
       let FREE_MODE = !SUB_ON;
       let remoteCfg = null, grandfatherBefore = '';
       const STORE_URL = HGS.STORE_URL || '';
+      const APK_URL = HGS.APK_URL || '';
       const RC = { ios: 'PASTE_REVENUECAT_IOS_KEY', android: 'PASTE_REVENUECAT_ANDROID_KEY' };
       const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
       const NP = (n) => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[n]) || null;
@@ -1849,7 +1852,7 @@
         }
         if (a === 'next1') {
           const t = $('onbTime'), val = v === 'skip' ? '' : (t && t.value) || '08:00';
-          if (val) state.habits.forEach((h) => { if (onbIds.includes(h.id)) h.remind = val; });
+          if (val) { askWebNotifPermission(); state.habits.forEach((h) => { if (onbIds.includes(h.id)) h.remind = val; }); }
           saveState(); onbStep = 2; renderOnb(); return;
         }
         if (a === 'check') { onbFinish(); if (onbIds[0]) toggleHabitForDate(getTodayKey(), onbIds[0]); return; }
@@ -1993,6 +1996,7 @@
         return state.habits.filter((h) => isDue(h.id, d) && !got.has(h.id) && habitStartKey(h, st) <= k);
       }
       function missPromptHtml() {
+        if (comebackHtml()) return '';
         const y = new Date(); y.setHours(0, 0, 0, 0); y.setDate(y.getDate() - 1);
         const yk = toDateKey(y);
         if (state.settings.missAsked === yk || state.freezes[yk] || !Object.keys(state.logs).length) return '';
@@ -2307,6 +2311,31 @@
         const w = widgetSummary(), col = ['#3A3A3C', '#1B5E2F', '#238B3C', '#2FBF4F', '#4CE06E'];
         const grid = w.cells.map((c) => `<span style="width:10px;height:10px;border-radius:2.5px;background:${col[c]};"></span>`).join('');
         return `<div style="background:linear-gradient(135deg,#355C7D,#6C5B7B,#C06C84);border-radius:16px;padding:16px;"><div style="background:#1C1C1E;border-radius:22px;padding:12px 14px;max-width:300px;box-shadow:0 6px 18px rgba(0,0,0,0.35);"><div style="display:flex;justify-content:space-between;align-items:baseline;"><span style="font-size:16px;font-weight:700;color:#fff;">${w.due ? w.done + ' of ' + w.due + ' done' : 'No habits today'}</span><span style="font-size:13px;font-weight:700;color:#FF9F0A;">${w.streak > 0 ? '🔥 ' + w.streak + 'd' : ''}</span></div><div style="display:grid;grid-template-rows:repeat(7,10px);grid-auto-flow:column;gap:3px;margin-top:10px;width:max-content;direction:ltr;">${grid}</div></div></div>`;
+      }
+      function askWebNotifPermission() {
+        if (NATIVE || !('Notification' in window)) return;
+        try { if (Notification.permission === 'default') Notification.requestPermission().then(refreshNotifStatus).catch(() => {}); } catch (_) {}
+      }
+      function refreshNotifStatus() {
+        const st = $('webNotifStatus'), bt = $('allowNotifBtn'); if (!st) return;
+        const sup = 'Notification' in window, p = sup ? Notification.permission : 'none';
+        st.textContent = !sup ? 'Not supported in this browser' : p === 'granted' ? 'On. Reminders show as phone notifications while the app is open or running in the background' : p === 'denied' ? 'Blocked. Turn it on in your browser or phone settings for this site' : 'Off. Tap Allow to turn on';
+        if (bt) bt.style.display = sup && p === 'default' ? 'inline-block' : 'none';
+      }
+      function fillAppLinks() {
+        const wn = $('widgetNote'); if (wn) wn.textContent = NATIVE ? 'Long-press your home screen, tap Widgets, then Dayglint.' : 'This is a preview. A real home-screen widget needs the Android app, because a website cannot add widgets to the home screen.';
+        const row = $('androidAppRow');
+        if (row) row.innerHTML = APK_URL ? `<a href="${esc(APK_URL)}" target="_blank" rel="noopener" class="press" style="display:flex;justify-content:space-between;align-items:center;padding:13px 16px;font-size:15px;font-weight:600;color:var(--accent);text-decoration:none;"><span>📱 Get the Android app</span><span style="font-size:12px;color:var(--text-2);">Real reminders and widget</span></a>` : '';
+      }
+      function deletedCardHtml() {
+        const list = (state.deletedHabits || []).slice().sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0)).slice(0, 3);
+        if (!list.length) return '';
+        const rows = list.map((it) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;"><span style="font-size:14px;font-weight:600;">${esc(it.habit.emoji)} ${esc(it.habit.title)}</span><button type="button" class="filter-pill press is-active" data-restore-deleted="${esc(it.habit.id)}">Restore</button></div>`).join('');
+        return `<section class="card" style="padding:14px 16px;"><div style="font-size:15px;font-weight:700;">🗑 Recently deleted</div><div style="font-size:12.5px;color:var(--text-2);margin:2px 0 4px;">Kept for 30 days. Tap Restore to bring a habit back with its history.</div>${rows}</section>`;
+      }
+      function androidBannerHtml() {
+        if (NATIVE || !APK_URL || state.settings.apkBannerDismissed || !/android/i.test(navigator.userAgent)) return '';
+        return `<section class="card" style="padding:14px 16px;"><div style="font-size:15px;font-weight:700;">📱 Get the Android app</div><div style="font-size:13px;color:var(--text-2);margin:4px 0 10px;">Reminders that ring even when the app is closed, plus a home-screen widget.</div><div style="display:flex;gap:8px;"><a class="filter-pill press is-active" href="${esc(APK_URL)}" target="_blank" rel="noopener" style="text-decoration:none;">Download</a><button type="button" class="filter-pill press" data-apk-dismiss="1">Not now</button></div></section>`;
       }
       const MOODS = ['😞', '😕', '😐', '🙂', '😄'];
       function moodBtns(key) {
@@ -2933,7 +2962,7 @@
         islandTimer = setTimeout(() => {
           wrap.classList.remove('is-active');
           islandUndoFn = null;
-        }, undoFn ? 5000 : 2600);
+        }, undoFn ? 8000 : 2600);
       }
 
       on($('islandUndoBtn'), 'click', () => {
@@ -3328,6 +3357,8 @@
             <div style="display:flex;gap:6px;">${moodBtns(getTodayKey())}</div>
           </section>` : ''}
 
+          ${deletedCardHtml()}
+          ${androidBannerHtml()}
           ${installBannerHtml()}
 
           ${backupBannerHtml()}
@@ -4265,6 +4296,7 @@
         if (e.target.closest('[data-update-later]')) { state.settings.updateSeen = remoteCfg && remoteCfg.latestVersion; saveState(); renderApp(false); return; }
         if (e.target.closest('[data-backup-later]')) { state.settings.backupSnooze = Date.now() + 7 * 86400000; saveState(); renderApp(false); return; }
         if (e.target.closest('[data-backup-now]')) { const eb = $('exportJsonBtn'); if (eb) eb.click(); return; }
+        if (e.target.closest('[data-apk-dismiss]')) { state.settings.apkBannerDismissed = true; saveState(); renderApp(false); return; }
         if (e.target.closest('[data-install-dismiss]')) { state.settings.installDismissed = true; saveState(); renderApp(false); return; }
         if (e.target.closest('[data-install]')) { if (deferredInstall) { deferredInstall.prompt(); deferredInstall.userChoice.then(() => { deferredInstall = null; renderApp(false); }); } return; }
         const rvBtn = e.target.closest('[data-open-review],[data-rv]');
@@ -4346,6 +4378,7 @@
       on($('hmTargetInput'), 'input', (e) => { draftTarget = e.target.value; });
       on($('hmUnitInput'), 'input', (e) => { draftUnit = e.target.value; });
       on($('hmGoalInput'), 'input', (e) => { draftGoal = e.target.value; });
+      on($('allowNotifBtn'), 'click', () => askWebNotifPermission());
       on($('testNotifBtn'), 'click', async () => {
         if (!NATIVE) { webTestReminder(); return; }
         const LN = NP('LocalNotifications'); if (!LN) return;
@@ -4401,6 +4434,7 @@
         const titleInp = $('hmTitleInput');
         const title = titleInp ? titleInp.value.trim() : '';
         if (!title) return;
+        if (draftRemind) askWebNotifPermission();
 
         if (editingHabitId) {
           const h = state.habits.find((x) => x.id === editingHabitId);
@@ -4527,6 +4561,7 @@
         renderPauseStatus();
         const ps = $('proStatus'); if (ps) ps.textContent = isPro() ? 'Active' : 'Upgrade';
         const wpv = $('widgetPreview'); if (wpv) wpv.innerHTML = widgetPreviewHtml();
+        fillAppLinks(); refreshNotifStatus();
         document.querySelectorAll('#settingsModal [data-gstyle]').forEach((b) => b.classList.toggle('is-active', b.dataset.gstyle === state.graphStyle));
         const alr = $('appLockRow'); if (alr) alr.style.display = NATIVE && NP('BiometricAuth') ? 'flex' : 'none';
         const als = $('appLockSwitch'); if (als) als.checked = !!state.settings.appLock;
